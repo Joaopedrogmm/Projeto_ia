@@ -1,0 +1,9 @@
+PROJETO INTEGRADO - PONTO DE PARTIDA
+O código-fonte é o mesmo do ZIP recebido. Ele não foi desenvolvido ou corrigido nesta organização.
+O banco será criado na primeira execução, com administrador definido na configuração. O histórico antigo não foi distribuído.
+Use Python 3.12 e siga o README.md, criando um ambiente virtual novo e copiando .env.example para .env.
+Windows: você também pode executar INICIAR_WINDOWS.bat.
+Docker: copie .env.example para .env e execute docker compose up --build dentro desta pasta.
+Sem OPENAI_API_KEY, a consulta mostra trechos locais e não precisa chamar um modelo externo.
+Credenciais padrão de demonstração no código: admin / admin123.
+Esta entrega verifica organização e integridade dos arquivos; não certifica a execução ou os critérios de aceite do plano.
