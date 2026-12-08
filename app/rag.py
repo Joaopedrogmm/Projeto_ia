@@ -31,6 +31,37 @@ FAQ_ALIASES = {
     "taxa": "mensalidade",
 }
 
+DOCUMENT_TERMS = {"documento", "documentos", "documentacao", "rg", "cpf", "certidao", "endereco", "historico"}
+MATERIAL_TERMS = {"material", "materiais", "caderno", "cadernos", "lapis", "borracha", "estojo", "lista"}
+UNIFORM_TERMS = {"uniforme"}
+VISIT_TERMS = {"visita", "visitas", "visitar", "visitacao", "agendar", "conhecer", "conheca", "conheco"}
+LAB_TERMS = {"laboratorio", "laboratorios", "seco", "umido"}
+
+def question_intent(question: str) -> str | None:
+    """Classify school FAQ questions before relevance scoring."""
+    terms = set(_search_terms(question))
+    if terms & VISIT_TERMS:
+        return "visit"
+    if terms & DOCUMENT_TERMS:
+        return "documents"
+    if terms & MATERIAL_TERMS:
+        return "materials"
+    if terms & UNIFORM_TERMS:
+        return "uniform"
+    if terms & LAB_TERMS:
+        return "labs"
+    return None
+
+def _faq_intents(text: str) -> set[str]:
+    terms = set(_search_terms(text))
+    intents = set()
+    if terms & DOCUMENT_TERMS: intents.add("documents")
+    if terms & MATERIAL_TERMS: intents.add("materials")
+    if terms & UNIFORM_TERMS: intents.add("uniform")
+    if terms & VISIT_TERMS: intents.add("visit")
+    if terms & LAB_TERMS: intents.add("labs")
+    return intents
+
 def _search_terms(text: str) -> list[str]:
     normalized = unicodedata.normalize("NFD", text.lower())
     normalized = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
@@ -69,20 +100,26 @@ def document_chunks(text: str, size: int = 900, overlap: int = 120) -> list[str]
     return chunk_text(text, size=size, overlap=overlap)
 
 def retrieve(question: str, documents: list[tuple[str, str]], top_k: int = 1) -> list[dict]:
+    intent = question_intent(question)
     chunks, labels, searchable_texts = [], [], []
     for filename, text in documents:
         for chunk in document_chunks(text):
             question_match = re.search(r"\*\*Pergunta:\*\*\s*(.*?)(?=\s*\*\*Resposta:\*\*|$)", chunk, re.IGNORECASE)
             answer_match = re.search(r"\*\*Resposta:\*\*\s*(.*?)(?=\s*\*\*Fonte:\*\*|$)", chunk, re.IGNORECASE)
-            chunks.append(chunk)
-            labels.append(filename)
             if question_match:
                 faq_question = question_match.group(1)
                 faq_answer = answer_match.group(1) if answer_match else ""
-                searchable_texts.append(f"{faq_question} {faq_question} {faq_answer}")
+                if intent and intent not in _faq_intents(f"{faq_question} {faq_answer}"):
+                    continue
+                searchable_text = f"{faq_question} {faq_question} {faq_answer}"
             else:
-                searchable_texts.append(chunk)
-    if not chunks:
+                if intent and intent not in _faq_intents(chunk):
+                    continue
+                searchable_text = chunk
+            chunks.append(chunk)
+            labels.append(filename)
+            searchable_texts.append(searchable_text)
+    if not searchable_texts:
         return []
     query_terms = set(_search_terms(question))
     if not query_terms:
